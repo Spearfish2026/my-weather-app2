@@ -74,48 +74,25 @@ def get_tide_name(age):
     return "中潮"
 
 
-# --- 高精度な潮汐推計ロジック（主要4分潮合成モデル ＋ 位相オフセット対応） ---
-def get_tide_series(date_obj, lon, hour_offset=6.0):
-    """
-    hour_offset: 実際の港の地形による潮の遅延（位相ズレ）を調整する時間（時間単位）
-    まずはここに任意の数値を設定して、実際の潮見表のピークと一致するか検証できます。
-    """
+# --- 簡易正弦波による潮汐計算関数 ---
+def get_tide_series(date_obj, lon):
     d = ephem.Date(date_obj)
     prev_nm = ephem.previous_new_moon(d)
     m_age = float(d - prev_nm)
-    
-    day_of_year = date_obj.timetuple().tm_yday
 
     tide_heights = []
     for hour in range(24):
-        # オフセットを適用した時間計算
-        adjusted_hour = hour + hour_offset
-
-        # 1. 太陰半日周潮 (M2: 周期 12.42時間)
-        lunar_half_hour = (adjusted_hour + (lon / 15.0) - (m_age * 0.8)) % 12.42
-        m2 = math.cos(2 * math.pi * lunar_half_hour / 12.42)
-        
-        # 2. 太陽半日周潮 (S2: 周期 12.00時間)
-        s2 = math.cos(2 * math.pi * adjusted_hour / 12.0)
-        
-        # 3. 日周潮成分 (K1/O1: 周期 24.84時間)
-        diurnal_lunar = (adjusted_hour + (lon / 15.0) - (m_age * 0.4)) % 24.84
-        k1_o1 = math.cos(2 * math.pi * diurnal_lunar / 24.84)
-        
-        spring_neap_factor = 1.0 + 0.4 * math.cos(2 * math.pi * m_age / 14.76)
-        
-        height = (
-            (m2 * 25.0 + s2 * 10.0) * spring_neap_factor
-            + (k1_o1 * 15.0)
-            + 30.0
+        # 12.42時間の周期を持つシンプルな正弦波モデル
+        lunar_hour = (hour + (lon / 15.0) - (m_age * 0.8)) % 12.42
+        height = math.cos(2 * math.pi * lunar_hour / 12.42) * (
+            100.0 + 50.0 * math.cos(2 * math.pi * m_age / 14.76)
         )
         tide_heights.append(round(height, 1))
-        
     return tide_heights
 
 
-def get_tide_times(date_obj, lon, hour_offset=6.0):
-    tides = get_tide_series(date_obj, lon, hour_offset)
+def get_tide_times(date_obj, lon):
+    tides = get_tide_series(date_obj, lon)
     high_tides = []
     low_tides = []
 
@@ -262,14 +239,6 @@ lon = st.sidebar.number_input(
 st.session_state["current_lat"] = lat
 st.session_state["current_lon"] = lon
 
-# 潮汐の位相オフセット調整用スライダー（検証用）
-st.sidebar.markdown("---")
-st.sidebar.subheader("🌊 潮汐ロジック検証")
-tide_offset = st.sidebar.slider(
-    "潮汐位相オフセット (時間)", min_value=-12.0, max_value=12.0, value=6.0, step=0.5,
-    help="実際の港の潮見表とピークが一致するように時間をずらす調整値です"
-)
-
 st.sidebar.markdown("---")
 st.sidebar.subheader("💾 現在地をプリセットに追加")
 new_preset_name = st.sidebar.text_input(
@@ -372,7 +341,7 @@ if "daily" in w_data and "hourly" in w_data:
 
         moon_8th, m_age = get_moon_phase(dt)
         tide_name = get_tide_name(m_age)
-        high_tide, low_tide = get_tide_times(dt, lon, tide_offset)
+        high_tide, low_tide = get_tide_times(dt, lon)
 
         card = f'<div class="metric-card-scroll"><h4 style="margin:0; text-align:center; color:#0277bd !important; font-size:1.05em; font-weight:bold;">{display_date}</h4><p style="text-align:center; font-size:1em; margin:6px 0; color:#222222 !important;"><b>{w_icon}</b></p><p style="text-align:center; font-size:0.85em; margin:2px 0; color:#222222 !important;"><span style="color:#c62828;">最高 {t_max_str}</span> / <span style="color:#1565c0;">最低 {t_min_str}</span></p><hr style="margin:6px 0; border-color:#eee;"><p style="margin:4px 0; font-size:0.85em; color:#222222 !important;"><b>風:</b> <span style="color:#e65100 !important; font-weight:bold;">{w_arrow}</span> {w_speed} m/s</p><p style="margin:4px 0; font-size:0.85em; color:#222222 !important;">🌡 <b>水温:</b> {water_temp_str}</p><p style="margin:4px 0; font-size:0.85em; color:#222222 !important;">🌕 <b>月齢:</b> {moon_8th} <span style="background-color:#0288d1; color:#ffffff !important; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:0.8em;">{tide_name}</span></p><p style="margin:4px 0; font-size:0.82em; color:#c62828 !important;">🔺 <b>満潮:</b> {high_tide}</p><p style="margin:4px 0; font-size:0.82em; color:#1565c0 !important;">🔻 <b>干潮:</b> {low_tide}</p></div>'
         cards_html.append(card)
@@ -433,7 +402,7 @@ if "daily" in w_data and "hourly" in w_data:
         )
 
     sel_dt = datetime.datetime.strptime(selected_date_str, "%Y-%m-%d")
-    tide_data = get_tide_series(sel_dt, lon, tide_offset)
+    tide_data = get_tide_series(sel_dt, lon)
     df_selected["tide"] = tide_data
 
     # --- グラフ1: 風速＆潮位 ---
@@ -555,7 +524,6 @@ if "daily" in w_data and "hourly" in w_data:
         max_wave = 1.0
 
     for idx, row in df_selected.iterrows():
-        fig_wave.add_trace(...) # (保持)
         fig_wave.add_annotation(
             x=row["hour"],
             y=max_wave * 1.1 + 0.1,
@@ -569,7 +537,7 @@ if "daily" in w_data and "hourly" in w_data:
     fig_wave.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#cccccc"),
+        font=dict(color="#cccccc", size=12),
         xaxis=dict(
             title="時刻",
             gridcolor="#333333",
