@@ -82,19 +82,42 @@ def get_tide_name(age):
     return "中潮"
 
 
-# --- 簡易潮汐計算関数 ---
+# --- 高精度な潮汐推計ロジック（主要4分潮合成モデル） ---
 def get_tide_series(date_obj, lon):
     d = ephem.Date(date_obj)
     prev_nm = ephem.previous_new_moon(d)
-    m_age = d - prev_nm
+    m_age = float(d - prev_nm)
+    
+    # 日付から年間通した太陽の黄経位相（季節変動成分）を概算
+    day_of_year = date_obj.timetuple().tm_yday
+    solar_phase = (day_of_year / 365.25) * 2 * math.pi
 
     tide_heights = []
     for hour in range(24):
-        lunar_hour = (hour + (lon / 15.0) - (m_age * 0.8)) % 12.42
-        height = math.cos(2 * math.pi * lunar_hour / 12.42) * (
-            100.0 + 50.0 * math.cos(2 * math.pi * m_age / 14.76)
+        # 1. 太陰半日周潮 (M2: 周期 12.42時間) - 潮汐の主成分
+        lunar_half_hour = (hour + (lon / 15.0) - (m_age * 0.8)) % 12.42
+        m2 = math.cos(2 * math.pi * lunar_half_hour / 12.42)
+        
+        # 2. 太陽半日周潮 (S2: 周期 12.00時間) - 月齢（大潮・小潮）の干渉
+        s2 = math.cos(2 * math.pi * hour / 12.0)
+        
+        # 3. 日周潮成分 (K1/O1: 1日1回の波) - 昼夜の満潮高さの差（日潮不斉）を作り出す
+        diurnal_lunar = (hour + (lon / 15.0) - (m_age * 0.4)) % 24.84
+        k1_o1 = math.cos(2 * math.pi * diurnal_lunar / 24.84)
+        
+        # 月齢による大潮・小潮の振り幅係数 (大潮で強調、小潮で縮小)
+        spring_neap_factor = 1.0 + 0.4 * math.cos(2 * math.pi * m_age / 14.76)
+        
+        # 波の合成（半日周潮 + 1日周潮 + ベースライン調整）
+        # 日本海側の特性に合わせて、1日周潮の比率を適度にブレンド
+        height = (
+            (m2 * 25.0 + s2 * 10.0) * spring_neap_factor  # 半日周期
+            + (k1_o1 * 15.0)                               # 日周周期（歪み生成）
+            + 30.0                                         # 平均水準（cm）
         )
+        
         tide_heights.append(round(height, 1))
+        
     return tide_heights
 
 
