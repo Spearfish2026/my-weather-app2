@@ -494,6 +494,7 @@ if "daily" in w_data and "hourly" in w_data:
         secondary_y=True,
         showgrid=False,
         fixedrange=True,
+        range=[-45, 45],
     )
 
     st.plotly_chart(
