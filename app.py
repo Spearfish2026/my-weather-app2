@@ -481,6 +481,15 @@ if "daily" in w_data and "hourly" in w_data:
         ),
         margin=dict(l=10, r=10, t=30, b=20),
         height=350,
+        yaxis2=dict(
+            title="潮位 (相対cm)",
+            overlaying="y",
+            side="right",
+            showgrid=False,
+            fixedrange=True,
+            range=[-45, 45],
+            autorange=False,
+        ),        
     )
     fig_wind.update_yaxes(
         title_text="風速 (m/s)",
