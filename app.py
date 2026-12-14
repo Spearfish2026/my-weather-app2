@@ -13,6 +13,7 @@ import streamlit as st
 # --- プリセットの読み込み・保存用ファイル ---
 PRESET_FILE = "presets.json"
 
+
 def load_presets():
     default_presets = {
         "出雲 (Izumo)": [35.36, 132.75],
@@ -29,6 +30,7 @@ def load_presets():
         except Exception:
             return default_presets
     return default_presets
+
 
 def save_presets(presets_dict):
     try:
@@ -538,34 +540,7 @@ if "daily" in w_data and "hourly" in w_data:
 
     for idx, row in df_selected.iterrows():
         fig_wave.add_annotation(
-            x=row["hour"],# --- 山陰（日本海側）向けにスケール・日周成分を調整した潮汐計算関数 ---
-def get_tide_series(date_obj, lon):
-    if isinstance(date_obj, datetime.date) and not isinstance(
-        date_obj, datetime.datetime
-    ):
-        date_obj = datetime.datetime.combine(date_obj, datetime.time(0, 0))
-
-    d = ephem.Date(date_obj)
-    prev_nm = ephem.previous_new_moon(d)
-    m_age = float(d - prev_nm)
-
-    # 大潮〜小潮で振幅が変動（大潮付近で最大約35、小潮・長潮付近で最小約5）
-    semidiurnal_amp = 20.0 + 15.0 * math.cos(2.0 * math.pi * m_age / 14.76)
-    # 1日周期の成分を少し混ぜて日ごとの山谷の変化をつける
-    diurnal_amp = 5.0 + 3.0 * math.cos(2.0 * math.pi * m_age / 14.76)
-
-    tide_heights = []
-    for hour in range(24):
-        # 半日周潮（12.42時間周期）＋ 日周潮（24.84時間周期）
-        lunar_phase_semi = ((hour + (lon / 15.0) - (m_age * 0.8)) % 12.42) / 12.42
-        lunar_phase_diurn = ((hour + (lon / 15.0) - (m_age * 0.8)) % 24.84) / 24.84
-
-        height = (
-            semidiurnal_amp * math.cos(2.0 * math.pi * lunar_phase_semi)
-            + diurnal_amp * math.cos(2.0 * math.pi * lunar_phase_diurn - 0.6)
-        )
-        tide_heights.append(round(height, 1))
-    return tide_heights
+            x=row["hour"],
             y=max_wave * 1.1 + 0.1,
             text=row["wave_arrow"],
             showarrow=False,
