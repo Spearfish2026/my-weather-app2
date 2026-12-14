@@ -481,15 +481,6 @@ if "daily" in w_data and "hourly" in w_data:
         ),
         margin=dict(l=10, r=10, t=30, b=20),
         height=350,
-        yaxis2=dict(
-            title="潮位 (相対cm)",
-            overlaying="y",
-            side="right",
-            showgrid=False,
-            fixedrange=True,
-            range=[-45, 45],
-            autorange=False,
-        ),        
     )
     fig_wind.update_yaxes(
         title_text="風速 (m/s)",
@@ -498,13 +489,13 @@ if "daily" in w_data and "hourly" in w_data:
         zerolinecolor="#333333",
         fixedrange=True,
     )
-#    fig_wind.update_yaxes(
-#        title_text="潮位 (相対cm)",
-#        secondary_y=True,
-#        showgrid=False,
-#        fixedrange=True,
-#        range=[-45, 45],
-#    )
+    fig_wind.update_yaxes(
+        title_text="潮位 (相対cm)",
+        secondary_y=True,
+        showgrid=False,
+        fixedrange=True,
+        range=[-45, 45],
+    )
 
     st.plotly_chart(
         fig_wind,
