@@ -498,13 +498,13 @@ if "daily" in w_data and "hourly" in w_data:
         zerolinecolor="#333333",
         fixedrange=True,
     )
-    fig_wind.update_yaxes(
-        title_text="潮位 (相対cm)",
-        secondary_y=True,
-        showgrid=False,
-        fixedrange=True,
-        range=[-45, 45],
-    )
+#    fig_wind.update_yaxes(
+#        title_text="潮位 (相対cm)",
+#        secondary_y=True,
+#        showgrid=False,
+#        fixedrange=True,
+#        range=[-45, 45],
+#    )
 
     st.plotly_chart(
         fig_wind,
